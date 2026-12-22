@@ -1,0 +1,1139 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Smart Shutdown Timer — Precision Windows Power Utility</title>
+  <style>
+    :root {
+      --bg: #05070a;
+      --bg-2: #0a0f16;
+      --glass: rgba(16, 23, 34, 0.72);
+      --glass-strong: rgba(20, 29, 43, 0.88);
+      --border: rgba(255, 255, 255, 0.08);
+      --border-bright: rgba(20, 184, 166, 0.35);
+      --text: #f3f7fc;
+      --muted: #8b9bb4;
+      --accent: #14b8a6;
+      --accent-2: #38bdf8;
+      --accent-glow: rgba(20, 184, 166, 0.35);
+      --accent-text: #031f1c;
+      --danger: #f43f5e;
+      --radius: 18px;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html {
+      scroll-behavior: smooth;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, Helvetica, Arial, sans-serif;
+      background-color: var(--bg);
+      color: var(--text);
+      line-height: 1.55;
+      overflow-x: hidden;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Ambient Background Orbs & Grid */
+    .bg-mesh {
+      position: fixed;
+      inset: 0;
+      z-index: -1;
+      pointer-events: none;
+      background:
+        radial-gradient(600px circle at 18% 12%, rgba(20, 184, 166, 0.16), transparent 55%),
+        radial-gradient(520px circle at 85% 22%, rgba(56, 189, 248, 0.12), transparent 50%),
+        radial-gradient(680px circle at 50% 88%, rgba(20, 184, 166, 0.09), transparent 55%),
+        linear-gradient(180deg, #05070a 0%, #070b11 100%);
+    }
+
+    .bg-grid {
+      position: fixed;
+      inset: 0;
+      z-index: -1;
+      pointer-events: none;
+      background-image:
+        linear-gradient(rgba(255, 255, 255, 0.028) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255, 255, 255, 0.028) 1px, transparent 1px);
+      background-size: 44px 44px;
+      mask-image: radial-gradient(ellipse 80% 70% at 50% 20%, #000 35%, transparent 100%);
+    }
+
+    .container {
+      width: 100%;
+      max-width: 1080px;
+      margin: 0 auto;
+      padding: 0 20px;
+    }
+
+    /* Floating Navbar */
+    header {
+      position: sticky;
+      top: 12px;
+      z-index: 60;
+      padding: 0 16px;
+    }
+
+    .nav-shell {
+      max-width: 1048px;
+      margin: 0 auto;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 10px 18px;
+      background: rgba(10, 15, 22, 0.72);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.4);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      text-decoration: none;
+      color: var(--text);
+      font-weight: 800;
+      font-size: 0.98rem;
+      letter-spacing: -0.01em;
+    }
+
+    .brand-icon {
+      width: 30px;
+      height: 30px;
+      border-radius: 9px;
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      color: var(--accent-text);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.95rem;
+      font-weight: 900;
+      box-shadow: 0 0 18px var(--accent-glow);
+    }
+
+    .nav-links {
+      display: flex;
+      align-items: center;
+      gap: 18px;
+    }
+
+    .nav-links a {
+      color: var(--muted);
+      text-decoration: none;
+      font-size: 0.86rem;
+      font-weight: 600;
+      transition: color 0.15s ease;
+    }
+
+    .nav-links a:hover {
+      color: var(--text);
+    }
+
+    .btn-nav {
+      background: linear-gradient(135deg, var(--accent), #2dd4bf);
+      color: var(--accent-text) !important;
+      padding: 8px 16px;
+      border-radius: 9px;
+      font-weight: 800 !important;
+      box-shadow: 0 4px 18px rgba(20, 184, 166, 0.3);
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .btn-nav:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 6px 24px rgba(20, 184, 166, 0.45);
+    }
+
+    /* Hero */
+    .hero {
+      padding: 72px 0 56px;
+      display: grid;
+      grid-template-columns: 1.15fr 0.85fr;
+      gap: 44px;
+      align-items: center;
+    }
+
+    .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: #5eead4;
+      background: rgba(20, 184, 166, 0.1);
+      border: 1px solid rgba(20, 184, 166, 0.28);
+      padding: 6px 13px;
+      border-radius: 999px;
+      margin-bottom: 20px;
+    }
+
+    .pulse-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--accent);
+      box-shadow: 0 0 10px var(--accent);
+      animation: pulse 2s infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.45; transform: scale(0.85); }
+    }
+
+    .hero h1 {
+      font-size: clamp(2.3rem, 5vw, 3.6rem);
+      font-weight: 900;
+      line-height: 1.06;
+      letter-spacing: -0.035em;
+      margin-bottom: 18px;
+    }
+
+    .grad-text {
+      background: linear-gradient(120deg, #ffffff 0%, #5eead4 55%, #38bdf8 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .hero p {
+      color: var(--muted);
+      font-size: 1.06rem;
+      max-width: 500px;
+      margin-bottom: 30px;
+    }
+
+    .hero-cta-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 14px;
+      margin-bottom: 20px;
+    }
+
+    .btn-glow {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      border: none;
+      cursor: pointer;
+      text-decoration: none;
+      font-size: 1rem;
+      font-weight: 800;
+      color: var(--accent-text);
+      background: linear-gradient(135deg, #2dd4bf 0%, #14b8a6 55%, #0ea5e9 100%);
+      padding: 14px 28px;
+      border-radius: 12px;
+      box-shadow: 0 10px 30px rgba(20, 184, 166, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .btn-glow:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 16px 38px rgba(20, 184, 166, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.45);
+    }
+
+    .btn-ghost {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      text-decoration: none;
+      font-size: 0.95rem;
+      font-weight: 600;
+      color: var(--text);
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid var(--border);
+      padding: 14px 22px;
+      border-radius: 12px;
+      transition: background 0.15s ease, border-color 0.15s ease;
+    }
+
+    .btn-ghost:hover {
+      background: rgba(255, 255, 255, 0.08);
+      border-color: rgba(255, 255, 255, 0.18);
+    }
+
+    .hero-trust {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 16px;
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+
+    .hero-trust span {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    /* Glass App Mockup */
+    .mockup-stage {
+      position: relative;
+      display: flex;
+      justify-content: center;
+    }
+
+    .mockup-glow {
+      position: absolute;
+      inset: 12% 8%;
+      background: radial-gradient(circle, rgba(20, 184, 166, 0.3), rgba(56, 189, 248, 0.12), transparent 70%);
+      filter: blur(42px);
+      z-index: 0;
+      pointer-events: none;
+    }
+
+    .app-window {
+      position: relative;
+      z-index: 1;
+      width: 100%;
+      max-width: 368px;
+      background: linear-gradient(180deg, rgba(20, 27, 39, 0.96), rgba(11, 16, 23, 0.98));
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 22px;
+      padding: 18px;
+      box-shadow: 0 30px 70px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(20, 184, 166, 0.12);
+    }
+
+    .win-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 14px;
+    }
+
+    .win-dots {
+      display: flex;
+      gap: 6px;
+    }
+
+    .win-dots i {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.16);
+      display: block;
+    }
+
+    .win-badge {
+      font-size: 0.64rem;
+      font-weight: 800;
+      letter-spacing: 0.06em;
+      color: #5eead4;
+      background: rgba(20, 184, 166, 0.12);
+      border: 1px solid rgba(20, 184, 166, 0.25);
+      padding: 3px 8px;
+      border-radius: 6px;
+    }
+
+    .seg {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      padding: 3px;
+      margin-bottom: 12px;
+    }
+
+    .seg button {
+      background: transparent;
+      border: none;
+      color: var(--muted);
+      font-size: 0.78rem;
+      font-weight: 700;
+      padding: 8px 4px;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .seg button.active {
+      background: linear-gradient(135deg, #0f766e, #14b8a6);
+      color: #f8fffe;
+      box-shadow: 0 2px 10px rgba(20, 184, 166, 0.3);
+    }
+
+    .win-card {
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid rgba(255, 255, 255, 0.07);
+      border-radius: 14px;
+      padding: 14px;
+      margin-bottom: 12px;
+    }
+
+    .win-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+
+    .win-row strong {
+      font-size: 1.3rem;
+      letter-spacing: -0.02em;
+    }
+
+    .win-pill-input {
+      background: rgba(0, 0, 0, 0.35);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 4px 10px;
+      font-size: 0.8rem;
+      font-weight: 700;
+      color: #5eead4;
+    }
+
+    .presets {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 6px;
+      margin-bottom: 12px;
+    }
+
+    .presets button {
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid transparent;
+      color: #dce5f2;
+      font-size: 0.72rem;
+      font-weight: 700;
+      padding: 7px 0;
+      border-radius: 7px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .presets button.active {
+      background: var(--accent);
+      color: var(--accent-text);
+    }
+
+    .win-slider {
+      width: 100%;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+
+    .win-clock {
+      text-align: center;
+      font-family: "Consolas", ui-monospace, SFMono-Regular, monospace;
+      font-size: 2.25rem;
+      font-weight: 800;
+      letter-spacing: 0.06em;
+      text-shadow: 0 0 24px rgba(20, 184, 166, 0.35);
+      margin-bottom: 8px;
+    }
+
+    .win-bar {
+      height: 8px;
+      background: rgba(255, 255, 255, 0.08);
+      border-radius: 99px;
+      overflow: hidden;
+      margin-bottom: 8px;
+    }
+
+    .win-bar > div {
+      height: 100%;
+      width: 68%;
+      background: linear-gradient(90deg, var(--accent), var(--accent-2));
+      border-radius: 99px;
+    }
+
+    .win-status {
+      text-align: center;
+      font-size: 0.73rem;
+      color: var(--muted);
+    }
+
+    .win-start {
+      width: 100%;
+      border: none;
+      cursor: pointer;
+      padding: 11px;
+      border-radius: 10px;
+      font-weight: 800;
+      font-size: 0.88rem;
+      color: var(--accent-text);
+      background: linear-gradient(135deg, #2dd4bf, #14b8a6);
+      box-shadow: 0 6px 20px rgba(20, 184, 166, 0.3);
+      margin-bottom: 7px;
+    }
+
+    .win-cancel {
+      width: 100%;
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      background: rgba(244, 63, 94, 0.12);
+      color: rgba(251, 113, 133, 0.65);
+      padding: 8px;
+      border-radius: 10px;
+      font-weight: 700;
+      font-size: 0.8rem;
+    }
+
+    /* Sections */
+    section.block {
+      padding: 64px 0;
+    }
+
+    .section-head {
+      text-align: center;
+      max-width: 600px;
+      margin: 0 auto 38px;
+    }
+
+    .section-head h2 {
+      font-size: clamp(1.6rem, 3.2vw, 2.3rem);
+      font-weight: 900;
+      letter-spacing: -0.025em;
+      margin-bottom: 10px;
+    }
+
+    .section-head p {
+      color: var(--muted);
+      font-size: 0.98rem;
+    }
+
+    /* Bento Features */
+    .bento {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 16px;
+    }
+
+    .bento-card {
+      background: var(--glass);
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 24px;
+      transition: transform 0.2s ease, border-color 0.2s ease;
+    }
+
+    .bento-card:hover {
+      transform: translateY(-3px);
+      border-color: var(--border-bright);
+    }
+
+    .bento-card.wide {
+      grid-column: span 2;
+    }
+
+    .icon-box {
+      width: 40px;
+      height: 40px;
+      border-radius: 11px;
+      background: rgba(20, 184, 166, 0.12);
+      border: 1px solid rgba(20, 184, 166, 0.25);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.15rem;
+      margin-bottom: 14px;
+    }
+
+    .bento-card h3 {
+      font-size: 1.06rem;
+      font-weight: 700;
+      margin-bottom: 6px;
+    }
+
+    .bento-card p {
+      color: var(--muted);
+      font-size: 0.91rem;
+    }
+
+    /* Screenshots Showcase */
+    .screens-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 20px;
+    }
+
+    .screen-card {
+      background: var(--glass);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+      transition: transform 0.2s ease, border-color 0.2s ease;
+    }
+
+    .screen-card:hover {
+      transform: translateY(-4px);
+      border-color: var(--border-bright);
+    }
+
+    .screen-frame {
+      aspect-ratio: 390 / 520;
+      background: repeating-linear-gradient(-45deg, #0d131d, #0d131d 12px, #121a27 12px, #121a27 24px);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 20px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .screen-frame img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    .screen-placeholder strong {
+      display: block;
+      font-size: 0.95rem;
+      color: var(--text);
+      margin-bottom: 4px;
+    }
+
+    .screen-placeholder span {
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+
+    .screen-caption {
+      padding: 14px 16px;
+      font-size: 0.86rem;
+      color: var(--muted);
+      text-align: center;
+    }
+
+    /* Sleek Horizontal Pricing Card */
+    .checkout-panel {
+      position: relative;
+      display: grid;
+      grid-template-columns: 1.2fr 0.8fr;
+      gap: 28px;
+      align-items: center;
+      background: linear-gradient(135deg, rgba(20, 30, 44, 0.92), rgba(9, 14, 21, 0.96));
+      border: 1px solid rgba(20, 184, 166, 0.35);
+      border-radius: 24px;
+      padding: 40px;
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.55), 0 0 60px rgba(20, 184, 166, 0.08);
+      overflow: hidden;
+    }
+
+    .checkout-panel::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 2px;
+      background: linear-gradient(90deg, transparent, var(--accent), var(--accent-2), transparent);
+    }
+
+    .checkout-left h2 {
+      font-size: clamp(1.6rem, 3vw, 2.2rem);
+      font-weight: 900;
+      letter-spacing: -0.025em;
+      margin: 10px 0 8px;
+    }
+
+    .checkout-left p {
+      color: var(--muted);
+      font-size: 0.96rem;
+      margin-bottom: 20px;
+    }
+
+    .perks {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px 16px;
+      list-style: none;
+      font-size: 0.88rem;
+      color: #dbe6f5;
+    }
+
+    .perks li::before {
+      content: "✓";
+      color: #2dd4bf;
+      font-weight: 900;
+      margin-right: 8px;
+    }
+
+    .checkout-right {
+      background: rgba(5, 8, 12, 0.55);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 28px 24px;
+      text-align: center;
+    }
+
+    .price-label {
+      font-size: 0.72rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: #5eead4;
+      font-weight: 700;
+    }
+
+    .price-amount {
+      font-size: 3.4rem;
+      font-weight: 900;
+      letter-spacing: -0.04em;
+      line-height: 1.05;
+      margin: 6px 0;
+    }
+
+    .price-note {
+      font-size: 0.82rem;
+      color: var(--muted);
+      margin-bottom: 20px;
+    }
+
+    .checkout-right .btn-glow {
+      width: 100%;
+    }
+
+    .paddle-badge {
+      margin-top: 12px;
+      font-size: 0.75rem;
+      color: var(--muted);
+    }
+
+    /* Policy Modal */
+    .modal-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.75);
+      backdrop-filter: blur(6px);
+      z-index: 100;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal {
+      background: #121a26;
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      max-width: 500px;
+      width: 100%;
+      padding: 26px;
+    }
+
+    .modal h3 {
+      margin-bottom: 10px;
+      font-size: 1.18rem;
+    }
+
+    .modal p {
+      color: var(--muted);
+      font-size: 0.9rem;
+      margin-bottom: 16px;
+    }
+
+    .modal-close {
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 8px 18px;
+      border-radius: 9px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    /* Footer */
+    footer {
+      border-top: 1px solid var(--border);
+      padding: 28px 0 40px;
+      margin-top: 24px;
+    }
+
+    .footer-inner {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 14px;
+      font-size: 0.84rem;
+      color: var(--muted);
+    }
+
+    .footer-links {
+      display: flex;
+      gap: 18px;
+      flex-wrap: wrap;
+    }
+
+    .footer-links button {
+      background: none;
+      border: none;
+      color: var(--muted);
+      font-size: 0.84rem;
+      cursor: pointer;
+      text-decoration: underline;
+    }
+
+    .footer-links button:hover {
+      color: var(--text);
+    }
+
+    /* Responsive */
+    @media (max-width: 900px) {
+      .hero,
+      .checkout-panel {
+        grid-template-columns: 1fr;
+        text-align: center;
+      }
+      .hero {
+        padding: 52px 0 36px;
+      }
+      .hero p {
+        margin-left: auto;
+        margin-right: auto;
+      }
+      .hero-cta-row,
+      .hero-trust {
+        justify-content: center;
+      }
+      .bento {
+        grid-template-columns: 1fr;
+      }
+      .bento-card.wide {
+        grid-column: span 1;
+      }
+      .screens-grid {
+        grid-template-columns: 1fr;
+        max-width: 380px;
+        margin: 0 auto;
+      }
+      .perks {
+        grid-template-columns: 1fr;
+        text-align: left;
+        max-width: 300px;
+        margin: 0 auto;
+      }
+      .checkout-panel {
+        padding: 28px 20px;
+      }
+    }
+
+    @media (max-width: 560px) {
+      .nav-links a:not(.btn-nav) {
+        display: none;
+      }
+      .hero-cta-row {
+        flex-direction: column;
+      }
+      .btn-glow,
+      .btn-ghost {
+        width: 100%;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="bg-mesh"></div>
+  <div class="bg-grid"></div>
+
+  <header>
+    <div class="nav-shell">
+      <a href="#" class="brand">
+        <span class="brand-icon">⏻</span>
+        <span>Smart Shutdown Timer</span>
+      </a>
+      <nav class="nav-links">
+        <a href="#features">Features</a>
+        <a href="#screenshots">Screenshots</a>
+        <a href="#get-app" class="btn-nav">Get App — $1</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- Hero -->
+    <section class="hero">
+      <div>
+        <span class="eyebrow"><span class="pulse-dot"></span> Windows 10 / 11 · Zero Telemetry</span>
+        <h1>
+          <span class="grad-text">Put your PC to sleep</span><br />
+          on your schedule.
+        </h1>
+        <p>
+          A razor-sharp Windows utility for delayed shut down, sleep, and restart. Fall asleep to music or let large downloads finish—without leaving your rig running all night.
+        </p>
+        <div class="hero-cta-row">
+          <a href="#get-app" class="btn-glow">Get Smart Shutdown Timer</a>
+          <a href="#screenshots" class="btn-ghost">View Screenshots</a>
+        </div>
+        <div class="hero-trust">
+          <span>⚡ Standalone .exe</span>
+          <span>🛡️ 100% Offline</span>
+          <span>🚫 No Terminal Window</span>
+        </div>
+      </div>
+
+      <div class="mockup-stage">
+        <div class="mockup-glow"></div>
+        <div class="app-window" aria-label="Interactive Smart Shutdown Timer preview">
+          <div class="win-top">
+            <div class="win-dots"><i></i><i></i><i></i></div>
+            <span class="win-badge">LOCAL</span>
+          </div>
+          <div class="seg" id="mockSeg">
+            <button type="button" class="active" data-action="shut down">Shut Down</button>
+            <button type="button" data-action="sleep">Sleep</button>
+            <button type="button" data-action="restart">Restart</button>
+          </div>
+          <div class="win-card">
+            <div class="win-row">
+              <strong id="mockDuration">30 min</strong>
+              <span class="win-pill-input" id="mockCustom">30m</span>
+            </div>
+            <div class="presets" id="mockPresets">
+              <button type="button" data-min="15">15m</button>
+              <button type="button" class="active" data-min="30">30m</button>
+              <button type="button" data-min="45">45m</button>
+              <button type="button" data-min="60">1h</button>
+              <button type="button" data-min="120">2h</button>
+            </div>
+            <input type="range" class="win-slider" id="mockSlider" min="1" max="240" value="30" />
+          </div>
+          <div class="win-card">
+            <div class="win-clock" id="mockClock">00:30:00</div>
+            <div class="win-bar"><div></div></div>
+            <div class="win-status" id="mockStatus">Your PC will shut down when the timer ends.</div>
+          </div>
+          <button type="button" class="win-start" onclick="document.getElementById('get-app').scrollIntoView()">Start Timer</button>
+          <button type="button" class="win-cancel" disabled>Cancel Timer</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Bento Features -->
+    <section class="block" id="features">
+      <div class="section-head">
+        <h2>Engineered to stay out of your way</h2>
+        <p>No bloated installers, no background services, no subscriptions.</p>
+      </div>
+      <div class="bento">
+        <div class="bento-card wide">
+          <div class="icon-box">⏱️</div>
+          <h3>Presets, Slider, or Custom Minutes</h3>
+          <p>Tap 15m, 30m, 45m, 1h, or 2h—slide smoothly up to 4 hours—or type any exact custom duration from 1 to 720 minutes.</p>
+        </div>
+        <div class="bento-card">
+          <div class="icon-box">🔔</div>
+          <h3>1-Minute Safety Alert</h3>
+          <p>Always-on-top warning dialog lets you cancel before Windows closes your apps.</p>
+        </div>
+        <div class="bento-card">
+          <div class="icon-box">⏻</div>
+          <h3>3 Power Modes</h3>
+          <p>Switch cleanly between Shut Down, Sleep, and Restart in one click.</p>
+        </div>
+        <div class="bento-card wide">
+          <div class="icon-box">🧊</div>
+          <h3>Native Dark Executable — Zero Terminal</h3>
+          <p>Packaged as a clean single-file Windows app with a custom icon. Double-click to launch, zero setup, zero internet required.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Screenshots -->
+    <section class="block" id="screenshots">
+      <div class="section-head">
+        <h2>Inside the App</h2>
+        <p>Drop <code>screen1.png</code>, <code>screen2.png</code>, and <code>screen3.png</code> beside this file to display your live captures.</p>
+      </div>
+      <div class="screens-grid">
+        <div class="screen-card">
+          <div class="screen-frame">
+            <img src="images/Screenshot 2026-12-23 011307.png" alt="Smart Shutdown Timer main window"
+                 onerror="this.style.display='none'; this.nextElementSibling.style.display='block';" />
+            <div class="screen-placeholder" style="display:none;">
+              <strong>screen1.png</strong>
+              <span>Idle timer controls</span>
+            </div>
+          </div>
+          <div class="screen-caption">Mode picker, quick presets, slider &amp; custom input</div>
+        </div>
+
+        <div class="screen-card">
+          <div class="screen-frame">
+            <img src="images/Screenshot 2026-12-23 011833.png" alt="Smart Shutdown Timer running countdown"
+                 onerror="this.style.display='none'; this.nextElementSibling.style.display='block';" />
+            <div class="screen-placeholder" style="display:none;">
+              <strong>screen2.png</strong>
+              <span>Running countdown</span>
+            </div>
+          </div>
+          <div class="screen-caption">Live HH:MM:SS clock with smooth progress bar</div>
+        </div>
+
+        <div class="screen-card">
+          <div class="screen-frame">
+            <img src="images/Screenshot 2026-12-23 011847.png" alt="Smart Shutdown Timer 1-minute warning dialog"
+                 onerror="this.style.display='none'; this.nextElementSibling.style.display='block';" />
+            <div class="screen-placeholder" style="display:none;">
+              <strong>screen3.png</strong>
+              <span>1-minute warning popup</span>
+            </div>
+          </div>
+          <div class="screen-caption">Always-on-top alert with one minute remaining</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Sleek Horizontal Checkout Panel -->
+    <section class="block" id="get-app">
+      <div class="checkout-panel">
+        <div class="checkout-left">
+          <span class="eyebrow">One-Time License</span>
+          <h2>Ready for your desktop</h2>
+          <p>Download the standalone Windows executable once and use it forever—no accounts, no renewals.</p>
+          <ul class="perks">
+            <li>Windows 10 &amp; 11 ready</li>
+            <li>Single-file .exe download</li>
+            <li>100% offline &amp; private</li>
+            <li>Instant digital delivery</li>
+          </ul>
+        </div>
+        <div class="checkout-right">
+          <div class="price-label">Lifetime Access</div>
+          <div class="price-amount">$1</div>
+          <div class="price-note">Paid once · No subscription</div>
+          <button type="button" class="btn-glow" id="paddleBuyBtn" onclick="openCheckout()">
+            Unlock Download
+          </button>
+          <div class="paddle-badge">🔒 Secure checkout by Paddle</div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="container footer-inner">
+      <span>© 2026 Smart Shutdown Timer</span>
+      <div class="footer-links">
+        <button type="button" onclick="openPolicy('terms')">Terms of Service</button>
+        <button type="button" onclick="openPolicy('privacy')">Privacy Policy</button>
+        <button type="button" onclick="openPolicy('refund')">Refund Policy</button>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Legal Modal -->
+  <div class="modal-backdrop" id="policyModal" onclick="if(event.target===this) closePolicy()">
+    <div class="modal">
+      <h3 id="policyTitle">Policy</h3>
+      <p id="policyBody"></p>
+      <button type="button" class="modal-close" onclick="closePolicy()">Close</button>
+    </div>
+  </div>
+
+
+  
+  <script src="https://cdn.paddle.com/paddle/v2/paddle.js"></script>
+  <script>
+    Paddle.Initialize({ token: "test_6a0e8898db279f8a2429848cb4e" });
+    function openCheckout() {
+      Paddle.Checkout.open({
+        items: [{ priceId: "pro_01mafy3f8tvv9kyk7p056cnj83", quantity: 1 }]
+      });
+    }
+  </script>
+  
+
+  <script>
+    function openCheckout() {
+      const paddleUrl = "https://onsitecell.github.io/SST/#get-app"; // Paste your hosted Paddle payment link here if not using Paddle.js
+      if (paddleUrl) {
+        window.location.href = paddleUrl;
+      } else {
+        alert("Paste your Paddle payment link or uncomment Paddle.js in index.html to go live.");
+      }
+    }
+
+    // Interactive Mockup Controls
+    const segButtons = document.querySelectorAll("#mockSeg button");
+    const presetButtons = document.querySelectorAll("#mockPresets button");
+    const slider = document.getElementById("mockSlider");
+    const durationEl = document.getElementById("mockDuration");
+    const customEl = document.getElementById("mockCustom");
+    const clockEl = document.getElementById("mockClock");
+    const statusEl = document.getElementById("mockStatus");
+
+    function fmtMinutes(m) {
+      if (m < 60) return `${m} min`;
+      const h = Math.floor(m / 60);
+      const r = m % 60;
+      return r === 0 ? `${h} hr` : `${h} hr ${r} min`;
+    }
+
+    function fmtHMS(m) {
+      const h = String(Math.floor(m / 60)).padStart(2, "0");
+      const min = String(m % 60).padStart(2, "0");
+      return `${h}:${min}:00`;
+    }
+
+    function setMinutes(m) {
+      slider.value = m;
+      durationEl.textContent = fmtMinutes(m);
+      customEl.textContent = `${m}m`;
+      clockEl.textContent = fmtHMS(m);
+      presetButtons.forEach((b) => b.classList.toggle("active", Number(b.dataset.min) === m));
+    }
+
+    segButtons.forEach((btn) => {
+      btn.addEventListener("click", () => {
+        segButtons.forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        statusEl.textContent = `Your PC will ${btn.dataset.action} when the timer ends.`;
+      });
+    });
+
+    presetButtons.forEach((btn) => {
+      btn.addEventListener("click", () => setMinutes(Number(btn.dataset.min)));
+    });
+
+    slider.addEventListener("input", () => setMinutes(Number(slider.value)));
+
+    const policies = {
+      terms: {
+        title: "Terms of Service",
+        body: "Smart Shutdown Timer is licensed as a standalone Windows desktop utility for personal use. You may download and run SmartShutdownTimer.exe on your own PC. Redistribution or resale is not permitted. Support: your-email@example.com"
+      },
+      privacy: {
+        title: "Privacy Policy",
+        body: "Smart Shutdown Timer runs 100% locally and collects zero analytics, tracking, or personal data. All payment processing and tax compliance are handled securely by Paddle."
+      },
+      refund: {
+        title: "Refund Policy",
+        body: "If Smart Shutdown Timer does not work properly on your Windows 10/11 PC, email your-email@example.com within 14 days with your order receipt for a full refund through Paddle."
+      }
+    };
+
+    function openPolicy(key) {
+      document.getElementById("policyTitle").textContent = policies[key].title;
+      document.getElementById("policyBody").textContent = policies[key].body;
+      document.getElementById("policyModal").classList.add("open");
+    }
+
+    function closePolicy() {
+      document.getElementById("policyModal").classList.remove("open");
+    }
+  </script>
+</body>
+</html>
